@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Гайд №2 — улучшение: расстояния (Минск → города) + таблица</title>
+    <style>
+      :root {
+        --bg: #0b1220;
+        --card: #111a2e;
+        --text: #e8eefc;
+        --muted: #a9b7df;
+        --border: #223054;
+        --accent: #6aa7ff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+
+      .wrap {
+        width: min(980px, 100%);
+        margin: 0 auto;
+        padding: 28px 16px 60px;
+      }
+
+      .top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      .link {
+        color: var(--accent);
+        text-decoration: none;
+        border-bottom: 1px dashed color-mix(in oklab, var(--accent) 65%, transparent 35%);
+      }
+
+      .card {
+        background: color-mix(in oklab, var(--card) 92%, black 8%);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        margin: 12px 0;
+      }
+
+      h2 {
+        margin: 0 0 10px;
+        font-size: 16px;
+      }
+
+      h3 {
+        margin: 14px 0 8px;
+        font-size: 14px;
+      }
+
+      p {
+        margin: 10px 0;
+      }
+
+      ul,
+      ol {
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+
+      li {
+        margin: 6px 0;
+      }
+
+      code,
+      pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+
+      pre {
+        margin: 10px 0;
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: auto;
+        background: rgba(9, 14, 28, 0.55);
+        color: var(--text);
+      }
+
+      .tag {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(106, 167, 255, 0.1);
+        font-size: 12px;
+        margin-left: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="top">
+        <h1>Гайд №2: расстояние + таблица городов (Минск → BY/RU)</h1>
+
+      </div>
+
+      <div class="card">
+        <h2>0) Что именно добавляем</h2>
+        <ul>
+          <li><b>Таблица расстояний</b> справа от приложения: Минск → областные центры Беларуси + 10 городов России.</li>
+          <li><b>Клик по городу</b> в таблице подставляет его в поле <b>«Куда»</b>.</li>
+          <li><b>Учёт расстояния в цене</b>: если «Откуда = Минск» и «Куда» есть в списке — базовая цена = \(км × тариф\).</li>
+        </ul>
+        <p class="muted">
+          В этом улучшении расстояния считаются <b>по прямой</b> по координатам (формула Haversine). Это не “по дороге”, но
+          для учебного проекта подходит и не требует ручного ввода километров.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>1) Изменения в CSS (вставить в &lt;style&gt; в index.html)</h2>
+        <h3>1.1. Две колонки</h3>
+        <p class="muted">
+          Найди в CSS блок <code>.app</code> и увеличь ширину, чтобы влезли две колонки. Потом добавь стили ниже.
+        </p>
+        <pre><code>/* расширяем контейнер */
+.app { width: min(1120px, 100%); }
+
+/* две колонки */
+.layout {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .layout { grid-template-columns: 1fr; }
+}
+.leftCol, .rightCol {
+  display: grid;
+  gap: 14px;
+}</code></pre>
+
+        <h3>1.2. Таблица и кнопки городов</h3>
+        <p class="muted">
+          Эти стили нужны, чтобы таблица выглядела аккуратно и города были кликабельными кнопками.
+        </p>
+        <pre><code>table { width: 100%; border-collapse: collapse; }
+th, td {
+  text-align: left;
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  font-size: 13px;
+}
+th { color: var(--muted); font-weight: 600; }
+
+.groupRow td {
+  padding-top: 14px;
+  color: var(--text);
+  font-weight: 700;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 55%, transparent 45%);
+}
+
+.tableHint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.cityBtn {
+  border: 1px solid var(--border);
+  background: rgba(9, 14, 28, 0.35);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.2;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.cityBtn:hover {
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border) 45%);
+}
+.cityBtn:focus-visible {
+  outline: none;
+  border-color: color-mix(in oklab, var(--accent) 70%, white 30%);
+  box-shadow: 0 0 0 3px rgba(106, 167, 255, 0.18);
+}</code></pre>
+      </div>
+
+      <div class="card">
+        <h2>2) Изменения в HTML (в index.html)</h2>
+        <h3>2.1. Оберни существующие карточки в две колонки</h3>
+        <p>
+          Было: просто <code>card</code> с формой и ниже <code>card</code> с итогом.
+          Стало: оборачиваем их в:
+        </p>
+        <pre><code>&lt;div class="layout"&gt;
+  &lt;div class="leftCol"&gt;
+    &lt;!-- card: форма --&gt;
+    ...
+    &lt;!-- card: итог --&gt;
+    ...
+  &lt;/div&gt;
+
+  &lt;div class="rightCol"&gt;
+    &lt;!-- card: таблица расстояний --&gt;
+    ...
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+
+        <h3>2.2. Добавь карточку с таблицей (правая колонка)</h3>
+        <p class="muted">
+          Важный момент: <code>&lt;tbody id="distBody"&gt;</code>. JS будет заполнять его строками.
+        </p>
+        <pre><code>&lt;div class="card"&gt;
+  &lt;p class="tableHint"&gt;
+    Таблица расстояний считается от Минска (по прямой). Нажми на город, чтобы подставить его в «Куда».
+  &lt;/p&gt;
+  &lt;table&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;
+        &lt;th&gt;Город&lt;/th&gt;
+        &lt;th&gt;Страна&lt;/th&gt;
+        &lt;th&gt;км&lt;/th&gt;
+      &lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody id="distBody"&gt;&lt;/tbody&gt;
+  &lt;/table&gt;
+&lt;/div&gt;</code></pre>
+
+        <h3>2.3. Добавь вывод расстояния в “Итог”</h3>
+        <p class="muted">В блоке summary добавь ещё одну строку с <code>id="outDistance"</code>.</p>
+        <pre><code>&lt;div class="line"&gt;
+  &lt;div class="k"&gt;Расстояние (по прямой)&lt;/div&gt;
+  &lt;div class="v" id="outDistance"&gt;—&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+      </div>
+
+      <div class="card">
+        <h2>3) Изменения в JS (в &lt;script&gt; в index.html)</h2>
+        <h3>3.1. Добавь настройки расчёта цены</h3>
+        <p class="muted">Сверху, рядом с другими константами.</p>
+        <pre><code>const BASE_PRICE_FALLBACK = 100; // если расстояние не известно
+const RATE_PER_KM = 0.25;        // тариф за 1 км
+const MIN_BASE_PRICE = 50;       // минимальная базовая цена</code></pre>
+
+        <h3>3.2. Добавь координаты Минска и список городов</h3>
+        <p>
+          Вставь объекты ниже. Они нужны для таблицы и для расчёта расстояния, когда выбран “Куда”.
+          Можно расширять список как угодно (добавляй новые города в массив).
+        </p>
+        <pre><code>const MINSK = { city: "Минск", lat: 53.9006, lon: 27.559 };
+
+const DESTINATIONS = [
+  // Беларусь — областные центры
+  { group: "Беларусь", country: "BY", city: "Брест", lat: 52.0976, lon: 23.7341, aliases: ["брест"] },
+  { group: "Беларусь", country: "BY", city: "Витебск", lat: 55.1904, lon: 30.2049, aliases: ["витебск"] },
+  { group: "Беларусь", country: "BY", city: "Гомель", lat: 52.4453, lon: 30.9842, aliases: ["гомель"] },
+  { group: "Беларусь", country: "BY", city: "Гродно", lat: 53.6694, lon: 23.8131, aliases: ["гродно"] },
+  { group: "Беларусь", country: "BY", city: "Могилёв", lat: 53.8945, lon: 30.3307, aliases: ["могилев", "могилёв"] },
+
+  // Россия — 10 крупных городов
+  { group: "Россия", country: "RU", city: "Москва", lat: 55.7558, lon: 37.6173, aliases: ["москва"] },
+  { group: "Россия", country: "RU", city: "Санкт‑Петербург", lat: 59.9311, lon: 30.3609,
+    aliases: ["санкт петербург", "санкт-петербург", "спб", "питер"] },
+  { group: "Россия", country: "RU", city: "Казань", lat: 55.7961, lon: 49.1064, aliases: ["казань"] },
+  { group: "Россия", country: "RU", city: "Нижний Новгород", lat: 56.2965, lon: 43.9361,
+    aliases: ["нижний новгород", "н новгород", "нижний"] },
+  { group: "Россия", country: "RU", city: "Самара", lat: 53.1959, lon: 50.1008, aliases: ["самара"] },
+  { group: "Россия", country: "RU", city: "Екатеринбург", lat: 56.8389, lon: 60.6057,
+    aliases: ["екатеринбург", "екб"] },
+  { group: "Россия", country: "RU", city: "Новосибирск", lat: 55.0084, lon: 82.9357,
+    aliases: ["новосибирск", "нск"] },
+  { group: "Россия", country: "RU", city: "Ростов‑на‑Дону", lat: 47.2357, lon: 39.7015,
+    aliases: ["ростов на дону", "ростов-на-дону", "ростов"] },
+  { group: "Россия", country: "RU", city: "Краснодар", lat: 45.0355, lon: 38.9753, aliases: ["краснодар"] },
+  { group: "Россия", country: "RU", city: "Воронеж", lat: 51.6608, lon: 39.2003, aliases: ["воронеж"] },
+];</code></pre>
+
+        <h3>3.3. Функции нормализации и расстояния (Haversine)</h3>
+        <pre><code>function normalizeCity(s) {
+  return (s || "")
+    .toLowerCase()
+    .replaceAll("ё", "е")
+    .replace(/[-‑–—]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function haversineKm(a, b) {
+  const R = 6371;
+  const toRad = (x) =&gt; (x * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lon - a.lon);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const h =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}</code></pre>
+
+        <h3>3.4. Сделай быстрый поиск города по тексту “Куда”</h3>
+        <p class="muted">
+          Мы создаём Map, где ключ — нормализованное имя города (и алиасы), значение — объект города с координатами.
+        </p>
+        <pre><code>const DEST_BY_NORM = new Map();
+for (const d of DESTINATIONS) {
+  const norms = new Set([normalizeCity(d.city), ...(d.aliases || []).map(normalizeCity)]);
+  for (const n of norms) DEST_BY_NORM.set(n, d);
+}
+
+function getDistanceFromMinskKm(toCity) {
+  const dest = DEST_BY_NORM.get(normalizeCity(toCity));
+  if (!dest) return null;
+  return haversineKm(MINSK, dest);
+}</code></pre>
+
+        <h3>3.5. Добавь элементы distBody и outDistance в объект els</h3>
+        <pre><code>const els = {
+  // ...
+  distBody: document.getElementById("distBody"),
+  outDistance: document.getElementById("outDistance"),
+  // ...
+};</code></pre>
+
+        <h3>3.6. Генерация таблицы расстояний (tbody заполняется из JS)</h3>
+        <p class="muted">
+          Логика: группируем города по “Беларусь/Россия”, добавляем заголовок группы и строки. В строке “Город” делаем
+          кнопку <code>&lt;button data-city="..."&gt;</code>.
+        </p>
+        <pre><code>function renderDistanceTable() {
+  const groups = new Map();
+  for (const d of DESTINATIONS) {
+    if (!groups.has(d.group)) groups.set(d.group, []);
+    groups.get(d.group).push(d);
+  }
+  for (const [, arr] of groups) arr.sort((a, b) =&gt; a.city.localeCompare(b.city, "ru"));
+
+  const frag = document.createDocumentFragment();
+
+  for (const [group, arr] of groups) {
+    const gtr = document.createElement("tr");
+    gtr.className = "groupRow";
+    const gtd = document.createElement("td");
+    gtd.colSpan = 3;
+    gtd.textContent = group;
+    gtr.appendChild(gtd);
+    frag.appendChild(gtr);
+
+    for (const d of arr) {
+      const km = Math.round(haversineKm(MINSK, d));
+      const tr = document.createElement("tr");
+
+      const tdCity = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cityBtn";
+      btn.dataset.city = d.city;
+      btn.textContent = d.city;
+      tdCity.appendChild(btn);
+
+      const tdCountry = document.createElement("td");
+      tdCountry.textContent = d.country;
+
+      const tdKm = document.createElement("td");
+      tdKm.textContent = `${km}`;
+
+      tr.appendChild(tdCity);
+      tr.appendChild(tdCountry);
+      tr.appendChild(tdKm);
+      frag.appendChild(tr);
+    }
+  }
+
+  els.distBody.replaceChildren(frag);
+}</code></pre>
+
+        <h3>3.7. Клик по городу: подставить “Куда”</h3>
+        <p class="muted">
+          Мы вешаем один обработчик на <code>tbody</code> (делегирование). Так проще, чем вешать listener на каждую кнопку.
+        </p>
+        <pre><code>els.distBody.addEventListener("click", (e) =&gt; {
+  const btn = e.target.closest("button[data-city]");
+  if (!btn) return;
+  if (!els.fromCity.value.trim()) els.fromCity.value = "Минск";
+  els.toCity.value = btn.dataset.city || "";
+  els.toCity.focus();
+  update();
+});</code></pre>
+
+        <h3>3.8. Измени update(): вывести расстояние и пересчитать базовую цену</h3>
+        <p>
+          Главное правило: расстояние показываем только если <b>Откуда = Минск</b>. Если не Минск — расстояние “не доступно”
+          и базовая цена берётся фиксированная.
+        </p>
+        <pre><code>function update() {
+
+  // 1) расстояние
+
+  // 2) базовая цена
+
+  // 3) дальше как раньше: вагон + услуги
+
+
+  // ... остальная часть update() (маршрут, дата, услуги, вагон) остаётся
+}</code></pre>
+
+        <h3>3.9. Вызови renderDistanceTable() при загрузке</h3>
+        <p class="muted">
+          Это должно быть один раз, после того как объявлен <code>els</code> и функции, но до первого <code>update()</code>.
+        </p>
+        <pre><code>renderDistanceTable();
+update();</code></pre>
+      </div>
+
+      <div class="card">
+        <h2>4) Проверка (что должно работать)</h2>
+        <ul>
+          <li>Справа видна таблица с группами “Беларусь/Россия” и расстояниями (км).</li>
+          <li>Клик по городу: “Куда” заполняется этим городом (и “Откуда” становится “Минск”, если было пусто).</li>
+          <li>В “Итоге” появляется “≈ N км” и меняется “Итого”.</li>
+          <li>Если “Откуда” не Минск — расстояние показывает “— (доступно только из Минска)”.</li>
+        </ul>
+      </div>
+    </div>
+  </body>
+</html>
